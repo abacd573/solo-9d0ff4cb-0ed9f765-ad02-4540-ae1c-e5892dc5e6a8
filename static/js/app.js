@@ -45,6 +45,20 @@ function hideError() {
   $('errorBox').textContent = '';
 }
 
+function showApplyInfo(message) {
+  const box = $('applyInfoBanner');
+  if (!box) return;
+  box.hidden = false;
+  box.innerHTML = `<div class="info-title">↩ 已用换信道实际发射时段重跑扫码初排</div><div class="info-body">${escapeHtml(message || '')}</div>`;
+}
+
+function hideApplyInfo() {
+  const box = $('applyInfoBanner');
+  if (!box) return;
+  box.hidden = true;
+  box.textContent = '';
+}
+
 function setBusy(on, label) {
   busy = on;
   const btn = $('planBtn');
@@ -463,12 +477,36 @@ async function runPlan() {
     return;
   }
   hideError();
+  hideApplyInfo();
   setBusy(true, '正在求解最优初排…');
   try {
     const data = await postJSON('/api/plan', collected.config);
     lastConfig = collected.config;
     lastResp = data;
     renderAll(data);
+  } catch (err) {
+    showError(err.message);
+  } finally {
+    setBusy(false);
+  }
+}
+
+/**
+ * 用外部构造好的配置（例如换信道安排产出的实际发射时段作为 AP windows）
+ * 直接跑扫码初排，并在扫码结果区显示来源说明。供 channel.js 的
+ * 「用实际发射时段重跑扫码初排」按钮调用。
+ */
+async function runPlanWithConfig(config, note) {
+  if (busy) return;
+  hideError();
+  setBusy(true, '正在用发射时段重跑初排…');
+  try {
+    const data = await postJSON('/api/plan', config);
+    lastConfig = config;
+    lastResp = data;
+    viewMode = 'initial';
+    renderAll(data);
+    showApplyInfo(note || '已按换信道合规安排的实际发射时段设置两台 AP 可用时段并重跑初排');
   } catch (err) {
     showError(err.message);
   } finally {

@@ -14,7 +14,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # 再拷应用代码（纯标准库 + Flask，无前端构建步骤）
-COPY simengine.py app.py ./
+COPY simengine.py channelengine.py app.py ./
 COPY templates ./templates
 COPY static ./static
 

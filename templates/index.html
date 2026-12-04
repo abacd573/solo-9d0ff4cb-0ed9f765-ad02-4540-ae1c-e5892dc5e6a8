@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>冷库门 Wi-Fi 换点 · 扫码逾期演练台</title>
+  <title>冷库门 Wi-Fi 换点 · 扫码逾期与 AP 换信道演练台</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
 </head>
 <body>
@@ -13,210 +13,352 @@
         <div class="brand-mark" aria-hidden="true">❄</div>
         <div class="brand-text">
           <h1>冷库门 Wi-Fi 换接入点 · 扫码逾期演练台</h1>
-          <p>盘点枪经过冷库门时可能切换 AP —— 按秒演练接入、发单与逾期；在时间线上点选一次「关联」即可模拟失败并从该时刻续排。</p>
+          <p>盘点枪经过冷库门时可能切换 AP —— 按秒演练接入、发单与逾期；两台 AP 换信道前，先确认「一台停发监听时另一台仍在发射」，并可用实际发射时段重跑扫码初排。</p>
         </div>
       </div>
       <div class="topbar-meta">
         <span>演练上限 <b>60 秒</b></span>
         <span>整数秒安排</span>
-        <span>最优调度 · 动态规划</span>
+        <span>穷举求解 · 可解释无解</span>
       </div>
     </div>
   </header>
 
+  <nav class="mode-tabs-bar" aria-label="演练模式切换">
+    <div class="mode-tabs" role="tablist">
+      <button type="button" class="mode-tab active" id="tabScan" data-mode="scan" role="tab"
+              aria-selected="true" aria-controls="scanConfigPanel scanResultPanel">
+        <span class="mode-tab-no">1</span>扫码初排 · 关联失败续排
+      </button>
+      <button type="button" class="mode-tab" id="tabChannel" data-mode="channel" role="tab"
+              aria-selected="false" aria-controls="channelConfigPanel channelResultPanel">
+        <span class="mode-tab-no">2</span>两台 AP 换信道协调
+      </button>
+    </div>
+  </nav>
+
   <main class="layout">
-    <!-- ============================ 左：参数表单 ============================ -->
-    <section class="panel config-panel" aria-labelledby="configTitle">
-      <h2 id="configTitle" class="panel-title"><span class="step-no">1</span> 填写演练参数</h2>
-
-      <form id="configForm" novalidate>
-        <fieldset class="group">
-          <legend>接入耗时（整数秒）</legend>
-          <div class="field-row">
-            <label class="field">
-              <span>扫描目标耗时</span>
-              <span class="input-suffix">
-                <input id="scanSec" name="scan_sec" type="number" min="1" max="30" step="1" value="2" inputmode="numeric" required>
-                <em>秒</em>
-              </span>
+    <!-- ============================ 左列：共用 AP 配置 + 各模式表单 ============================ -->
+    <div class="left-col">
+      <!-- 两台 AP：名称 / 可用时段（两种演练共用）/ 换信道参数 -->
+      <section class="panel ap-shared-panel" aria-labelledby="apSharedTitle">
+        <h2 id="apSharedTitle" class="panel-title"><span class="step-no step-ap">AP</span>两台 AP · 可用时段与换信道参数</h2>
+        <div class="ap-cards">
+          <article class="ap-card" data-ap="ap1">
+            <label class="ap-initial">
+              <input type="radio" name="initialAp" value="ap1" checked>
+              <span>设为扫码初始接入点</span>
             </label>
-            <label class="field">
-              <span>关联耗时</span>
-              <span class="input-suffix">
-                <input id="assocSec" name="assoc_sec" type="number" min="1" max="30" step="1" value="3" inputmode="numeric" required>
-                <em>秒</em>
-              </span>
+            <input class="ap-name" type="text" value="冷库门内侧 AP-A" maxlength="30" aria-label="接入点一名称">
+            <div class="window-line">
+              <span class="window-label">可用时段</span>
+              <input class="ap-start" type="number" min="0" max="60" step="1" value="0" aria-label="接入点一可用开始秒">
+              <span class="dash">–</span>
+              <input class="ap-end" type="number" min="0" max="60" step="1" value="12" aria-label="接入点一可用结束秒">
+              <em>秒（闭区间）</em>
+            </div>
+            <div class="channel-line" aria-label="AP-A 换信道参数">
+              <label class="ch-field">
+                <span>当前信道</span>
+                <input class="ch-cur" type="number" min="1" max="200" step="1" value="1" inputmode="numeric" aria-label="AP-A 当前信道">
+              </label>
+              <span class="ch-arrow" aria-hidden="true">→</span>
+              <label class="ch-field">
+                <span>目标信道</span>
+                <input class="ch-tgt" type="number" min="1" max="200" step="1" value="6" inputmode="numeric" aria-label="AP-A 目标信道">
+              </label>
+              <label class="ch-field ch-listen-field">
+                <span>监听时长</span>
+                <span class="input-suffix">
+                  <input class="ch-listen" type="number" min="1" max="60" step="1" value="3" inputmode="numeric" aria-label="AP-A 监听时长秒">
+                  <em>秒</em>
+                </span>
+              </label>
+            </div>
+          </article>
+          <article class="ap-card" data-ap="ap2">
+            <label class="ap-initial">
+              <input type="radio" name="initialAp" value="ap2">
+              <span>设为扫码初始接入点</span>
             </label>
-          </div>
-          <p class="field-help">接入序列 = 扫描目标（先）+ 关联（紧接着），两步连续占用；两步结束时目标 AP 必须在可用时段内才接通。</p>
-        </fieldset>
-
-        <fieldset class="group">
-          <legend>两个接入点的可用时段与初始接入点</legend>
-          <div class="ap-cards">
-            <article class="ap-card" data-ap="ap1">
-              <label class="ap-initial">
-                <input type="radio" name="initialAp" value="ap1" checked>
-                <span>设为初始接入点</span>
+            <input class="ap-name" type="text" value="冷库门外侧 AP-B" maxlength="30" aria-label="接入点二名称">
+            <div class="window-line">
+              <span class="window-label">可用时段</span>
+              <input class="ap-start" type="number" min="0" max="60" step="1" value="14" aria-label="接入点二可用开始秒">
+              <span class="dash">–</span>
+              <input class="ap-end" type="number" min="0" max="60" step="1" value="60" aria-label="接入点二可用结束秒">
+              <em>秒（闭区间）</em>
+            </div>
+            <div class="channel-line" aria-label="AP-B 换信道参数">
+              <label class="ch-field">
+                <span>当前信道</span>
+                <input class="ch-cur" type="number" min="1" max="200" step="1" value="11" inputmode="numeric" aria-label="AP-B 当前信道">
               </label>
-              <input class="ap-name" type="text" value="冷库门内侧 AP-A" maxlength="30" aria-label="接入点一名称">
-              <div class="window-line">
-                <span class="window-label">可用时段</span>
-                <input class="ap-start" type="number" min="0" max="60" step="1" value="0" aria-label="接入点一可用开始秒">
-                <span class="dash">–</span>
-                <input class="ap-end" type="number" min="0" max="60" step="1" value="12" aria-label="接入点一可用结束秒">
-                <em>秒（闭区间）</em>
-              </div>
-            </article>
-            <article class="ap-card" data-ap="ap2">
-              <label class="ap-initial">
-                <input type="radio" name="initialAp" value="ap2">
-                <span>设为初始接入点</span>
+              <span class="ch-arrow" aria-hidden="true">→</span>
+              <label class="ch-field">
+                <span>目标信道</span>
+                <input class="ch-tgt" type="number" min="1" max="200" step="1" value="36" inputmode="numeric" aria-label="AP-B 目标信道">
               </label>
-              <input class="ap-name" type="text" value="冷库门外侧 AP-B" maxlength="30" aria-label="接入点二名称">
-              <div class="window-line">
-                <span class="window-label">可用时段</span>
-                <input class="ap-start" type="number" min="0" max="60" step="1" value="14" aria-label="接入点二可用开始秒">
-                <span class="dash">–</span>
-                <input class="ap-end" type="number" min="0" max="60" step="1" value="60" aria-label="接入点二可用结束秒">
-                <em>秒（闭区间）</em>
-              </div>
-            </article>
+              <label class="ch-field ch-listen-field">
+                <span>监听时长</span>
+                <span class="input-suffix">
+                  <input class="ch-listen" type="number" min="1" max="60" step="1" value="4" inputmode="numeric" aria-label="AP-B 监听时长秒">
+                  <em>秒</em>
+                </span>
+              </label>
+            </div>
+          </article>
+        </div>
+        <p class="field-help">可用时段由两种演练共用；信道与监听时长仅用于「换信道协调」。换信道安排给出的<b>实际发射时段</b>可一键回填，重跑扫码初排。</p>
+      </section>
+
+      <!-- ============ 模式一：扫码初排表单 ============ -->
+      <section class="panel config-panel scan-only" id="scanConfigPanel" aria-labelledby="configTitle">
+        <h2 id="configTitle" class="panel-title"><span class="step-no">1</span> 填写扫码演练参数</h2>
+
+        <form id="configForm" novalidate>
+          <fieldset class="group">
+            <legend>接入耗时（整数秒）</legend>
+            <div class="field-row">
+              <label class="field">
+                <span>扫描目标耗时</span>
+                <span class="input-suffix">
+                  <input id="scanSec" name="scan_sec" type="number" min="1" max="30" step="1" value="2" inputmode="numeric" required>
+                  <em>秒</em>
+                </span>
+              </label>
+              <label class="field">
+                <span>关联耗时</span>
+                <span class="input-suffix">
+                  <input id="assocSec" name="assoc_sec" type="number" min="1" max="30" step="1" value="3" inputmode="numeric" required>
+                  <em>秒</em>
+                </span>
+              </label>
+            </div>
+            <p class="field-help">接入序列 = 扫描目标（先）+ 关联（紧接着），两步连续占用；两步结束时目标 AP 必须在可用时段内才接通。</p>
+          </fieldset>
+
+          <fieldset class="group">
+            <legend>扫码记录（每笔：扫码时刻 / 送达期限，秒）</legend>
+            <div class="table-wrap record-table-wrap">
+              <table class="record-table">
+                <thead>
+                  <tr><th class="col-id">编号</th><th>扫码时刻</th><th>送达期限</th><th class="col-del"></th></tr>
+                </thead>
+                <tbody id="recordRows"></tbody>
+              </table>
+            </div>
+            <button type="button" id="addRecordBtn" class="btn btn-ghost btn-block">＋ 添加一笔扫码</button>
+          </fieldset>
+
+          <div class="form-actions">
+            <button type="submit" id="planBtn" class="btn btn-primary">生成最优初排</button>
+            <button type="button" id="exampleBtn" class="btn btn-ghost">恢复示例</button>
           </div>
-        </fieldset>
 
-        <fieldset class="group">
-          <legend>扫码记录（每笔：扫码时刻 / 送达期限，秒）</legend>
-          <div class="table-wrap record-table-wrap">
-            <table class="record-table">
-              <thead>
-                <tr><th class="col-id">编号</th><th>扫码时刻</th><th>送达期限</th><th class="col-del"></th></tr>
-              </thead>
-              <tbody id="recordRows"></tbody>
-            </table>
+          <div id="errorBox" class="error-box" role="alert" hidden></div>
+
+          <details class="rule-box">
+            <summary>调度规则与目标（点击展开）</summary>
+            <ul>
+              <li>演练最多 60 秒，所有动作按整数秒安排；时刻 <code>t</code> 为经过的秒数，<code>t=60</code> 为结束边界。</li>
+              <li>初始时盘点枪已挂在所选初始 AP 上；换点/重连都要走完整的「扫描目标 → 关联」两步，期间暂停发单。</li>
+              <li>接入两步结束时，若目标 AP 在该时刻的可用时段内则接通，否则本次接入失败、保持断开。</li>
+              <li>已连接的 AP 在该秒可用时，每秒最多发一笔；只发队列中最早（按扫码时刻）且 <code>期限 ≥ 当前秒</code> 的记录；逾期记录不补发，计入逾期清单。</li>
+              <li>优化器用记忆化动态规划枚举所有换点时刻与目标 AP，最大化按时送达笔数；并列时优先少换点、少占用、早送达。</li>
+              <li>在初排时间线上点选一次「关联」：该关联在其开始秒失败，枪断开；系统保留失败前已送达记录与时刻，从该秒重新优化余下记录。</li>
+              <li>在「换信道协调」模式产出的实际发射时段可一键带回本表单（作为两台 AP 的可用时段）重跑初排。</li>
+            </ul>
+          </details>
+        </form>
+      </section>
+
+      <!-- ============ 模式二：换信道协调表单 ============ -->
+      <section class="panel config-panel channel-only" id="channelConfigPanel" aria-labelledby="channelConfigTitle" hidden>
+        <h2 id="channelConfigTitle" class="panel-title"><span class="step-no step-channel">2</span> 填写换信道演练参数</h2>
+
+        <form id="channelForm" novalidate>
+          <fieldset class="group">
+            <legend>共同变更窗口（整数秒）</legend>
+            <div class="field-row">
+              <label class="field">
+                <span>窗口开始</span>
+                <span class="input-suffix">
+                  <input id="chWinStart" type="number" min="0" max="60" step="1" value="4" inputmode="numeric">
+                  <em>秒</em>
+                </span>
+              </label>
+              <label class="field">
+                <span>窗口结束</span>
+                <span class="input-suffix">
+                  <input id="chWinEnd" type="number" min="0" max="60" step="1" value="18" inputmode="numeric">
+                  <em>秒</em>
+                </span>
+              </label>
+            </div>
+            <p class="field-help">两台 AP 的监听与切换都须在窗口内完成：监听自 <code>s</code> 起连续 <code>L</code> 秒（占用 <code>s…s+L−1</code>），监听结束即切换，切换时刻 <code>c=s+L</code>；要求 <code>s≥窗口开始</code> 且 <code>c≤窗口结束</code>。窗口末（结束秒）两台都须已在目标信道发射。</p>
+          </fieldset>
+
+          <fieldset class="group">
+            <legend>雷达告警（信道封禁）</legend>
+            <label class="radar-toggle">
+              <input type="checkbox" id="chRadarOn" checked>
+              <span>录入雷达告警：告警信道自<b>发生秒（含）</b>起禁止监听和发射，直至演练结束（第 60s）</span>
+            </label>
+            <div class="field-row">
+              <label class="field">
+                <span>雷达告警信道</span>
+                <input id="chRadarChannel" type="number" min="1" max="200" step="1" value="6" inputmode="numeric">
+              </label>
+              <label class="field">
+                <span>告警发生秒</span>
+                <input id="chRadarAt" type="number" min="0" max="60" step="1" value="20" inputmode="numeric">
+              </label>
+            </div>
+            <p class="field-help">信道号为 1–200 的正整数（覆盖 2.4G/5G 常见信道口径）；取消勾选表示本次演练无雷达告警。</p>
+          </fieldset>
+
+          <fieldset class="group">
+            <legend>协调规则与求解口径</legend>
+            <ul class="rule-list">
+              <li>每台 AP 在自身<b>设备可用时段内</b>停发，连续监听<b>目标信道</b>指定秒数；监听块互不重叠。</li>
+              <li>一台监听的每一秒，另一台都必须<b>实际在发射</b>（设备可用、发射信道未被雷达封禁）——这是本次演练要确认的核心安全条件。</li>
+              <li>监听结束立即切换到目标信道；求解器穷举窗口内两台全部监听开始时刻（含 A 先/B 先两种顺序），给出一套合规安排，并按「切换最早完成、尽量靠前、A 先」确定性选优。</li>
+              <li>无解时返回逐条原因（窗口容量、可用时段放不下、雷达封禁冲突、互相兜底失败等），<b>表单原配置保留</b>，调整后可重算。</li>
+            </ul>
+          </fieldset>
+
+          <div class="form-actions">
+            <button type="submit" id="channelPlanBtn" class="btn btn-primary">生成合规安排</button>
+            <button type="button" id="chExampleFeasibleBtn" class="btn btn-ghost">载入可行示例</button>
           </div>
-          <button type="button" id="addRecordBtn" class="btn btn-ghost btn-block">＋ 添加一笔扫码</button>
-        </fieldset>
+          <div class="form-actions channel-example-row">
+            <button type="button" id="chExampleConflictBtn" class="btn btn-ghost btn-warn">载入告警冲突示例（预期无解）</button>
+          </div>
 
-        <div class="form-actions">
-          <button type="submit" id="planBtn" class="btn btn-primary">生成最优初排</button>
-          <button type="button" id="exampleBtn" class="btn btn-ghost">恢复示例</button>
-        </div>
+          <div id="channelErrorBox" class="error-box" role="alert" hidden></div>
+        </form>
+      </section>
+    </div>
 
-        <div id="errorBox" class="error-box" role="alert" hidden></div>
-
-        <details class="rule-box">
-          <summary>调度规则与目标（点击展开）</summary>
-          <ul>
-            <li>演练最多 60 秒，所有动作按整数秒安排；时刻 <code>t</code> 为经过的秒数，<code>t=60</code> 为结束边界。</li>
-            <li>初始时盘点枪已挂在所选初始 AP 上；换点/重连都要走完整的「扫描目标 → 关联」两步，期间暂停发单。</li>
-            <li>接入两步结束时，若目标 AP 在该时刻的可用时段内则接通，否则本次接入失败、保持断开。</li>
-            <li>已连接的 AP 在该秒可用时，每秒最多发一笔；只发队列中最早（按扫码时刻）且 <code>期限 ≥ 当前秒</code> 的记录；逾期记录不补发，计入逾期清单。</li>
-            <li>优化器用记忆化动态规划枚举所有换点时刻与目标 AP，最大化按时送达笔数；并列时优先少换点、少占用、早送达。</li>
-            <li>在初排时间线上点选一次「关联」：该关联在其开始秒失败，枪断开；系统保留失败前已送达记录与时刻，从该秒重新优化余下记录。</li>
-          </ul>
-        </details>
-      </form>
-    </section>
-
-    <!-- ============================ 右：结果时间线 ============================ -->
-    <section class="panel result-panel" aria-labelledby="resultTitle">
-      <div class="result-head">
-        <h2 id="resultTitle" class="panel-title"><span class="step-no">2</span> 最优安排 · 时间线 · 逾期记录</h2>
-        <div class="result-head-actions">
-          <span id="modeBadge" class="mode-badge mode-initial">初排计算中…</span>
-          <button type="button" id="resetBtn" class="btn btn-ghost btn-sm" hidden>↺ 重新生成初排</button>
-        </div>
-      </div>
-
-      <div id="failureBanner" class="failure-banner" hidden></div>
-
-      <div class="stat-cards" id="statCards">
-        <div class="stat-card stat-ok">
-          <span class="stat-num" id="statOnTime">–</span>
-          <span class="stat-label">按时送达（笔）</span>
-        </div>
-        <div class="stat-card stat-bad">
-          <span class="stat-num" id="statOverdue">–</span>
-          <span class="stat-label">逾期记录（笔）</span>
-        </div>
-        <div class="stat-card">
-          <span class="stat-num" id="statTotal">–</span>
-          <span class="stat-label">扫码总数（笔）</span>
-        </div>
-        <div class="stat-card">
-          <span class="stat-num" id="statPreserved">–</span>
-          <span class="stat-label">失败前保留（笔）</span>
-        </div>
-        <div class="stat-card">
-          <span class="stat-num" id="statSwitches">–</span>
-          <span class="stat-label">接入序列（次）</span>
-        </div>
-        <div class="stat-card">
-          <span class="stat-num" id="statBusy">–</span>
-          <span class="stat-label">接入占用（秒）</span>
-        </div>
-      </div>
-
-      <div class="card gantt-card">
-        <div class="card-title">
-          <span>60 秒总览</span>
-          <span class="card-hint">浅色带＝AP 可用时段；蓝块＝扫描，橙块＝关联（初排可点选）；绿点＝发单；红标＝失败时刻</span>
-        </div>
-        <div id="gantt" class="gantt" aria-label="60 秒调度总览"></div>
-        <div id="ganttAxis" class="gantt-axis"></div>
-        <div class="legend">
-          <span><i class="lg lg-win1"></i>AP-A 时段</span>
-          <span><i class="lg lg-win2"></i>AP-B 时段</span>
-          <span><i class="lg lg-scan"></i>扫描目标</span>
-          <span><i class="lg lg-assoc"></i>关联（可点）</span>
-          <span><i class="lg lg-send"></i>发单</span>
-          <span><i class="lg lg-fail"></i>失败</span>
-        </div>
-      </div>
-
-      <div class="card timeline-card">
-        <div class="card-title">
-          <span>逐秒时间线（0–60s）</span>
-          <span class="card-hint" id="timelineHint">点击任意橙色「关联」行，模拟该次关联失败并续排</span>
-        </div>
-        <div id="timelineList" class="timeline-list" aria-live="polite">
-          <div class="loading-row">正在计算最优初排…</div>
-        </div>
-      </div>
-
-      <div class="tables-grid">
-        <div class="card table-card">
-          <h3 class="table-title">逾期记录 <span class="count-badge badge-bad" id="overdueCountBadge">0</span></h3>
-          <div class="table-wrap data-wrap">
-            <table class="data-table" id="overdueTable">
-              <thead>
-                <tr><th>编号</th><th>扫码时刻</th><th>送达期限</th><th>逾期判定</th><th>原因</th></tr>
-              </thead>
-              <tbody id="overdueBody"></tbody>
-            </table>
+    <!-- ============================ 右列：两个模式的结果 ============================ -->
+    <div class="right-col">
+      <!-- 模式一结果：扫码时间线 -->
+      <section class="panel result-panel scan-only" id="scanResultPanel" aria-labelledby="resultTitle">
+        <div class="result-head">
+          <h2 id="resultTitle" class="panel-title"><span class="step-no">2</span> 最优安排 · 时间线 · 逾期记录</h2>
+          <div class="result-head-actions">
+            <span id="modeBadge" class="mode-badge mode-initial">初排计算中…</span>
+            <button type="button" id="resetBtn" class="btn btn-ghost btn-sm" hidden>↺ 重新生成初排</button>
           </div>
         </div>
-        <div class="card table-card">
-          <h3 class="table-title">送达明细 <span class="count-badge badge-ok" id="deliveredCountBadge">0</span></h3>
-          <div class="table-wrap data-wrap">
-            <table class="data-table" id="deliveredTable">
-              <thead>
-                <tr><th>编号</th><th>扫码时刻</th><th>期限</th><th>送达时刻</th><th>期限余量</th></tr>
-              </thead>
-              <tbody id="deliveredBody"></tbody>
-            </table>
+
+        <div id="applyInfoBanner" class="info-banner" hidden></div>
+        <div id="failureBanner" class="failure-banner" hidden></div>
+
+        <div class="stat-cards" id="statCards">
+          <div class="stat-card stat-ok">
+            <span class="stat-num" id="statOnTime">–</span>
+            <span class="stat-label">按时送达（笔）</span>
+          </div>
+          <div class="stat-card stat-bad">
+            <span class="stat-num" id="statOverdue">–</span>
+            <span class="stat-label">逾期记录（笔）</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-num" id="statTotal">–</span>
+            <span class="stat-label">扫码总数（笔）</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-num" id="statPreserved">–</span>
+            <span class="stat-label">失败前保留（笔）</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-num" id="statSwitches">–</span>
+            <span class="stat-label">接入序列（次）</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-num" id="statBusy">–</span>
+            <span class="stat-label">接入占用（秒）</span>
           </div>
         </div>
-      </div>
-    </section>
+
+        <div class="card gantt-card">
+          <div class="card-title">
+            <span>60 秒总览</span>
+            <span class="card-hint">浅色带＝AP 可用时段；蓝块＝扫描，橙块＝关联（初排可点选）；绿点＝发单；红标＝失败时刻</span>
+          </div>
+          <div id="gantt" class="gantt" aria-label="60 秒调度总览"></div>
+          <div id="ganttAxis" class="gantt-axis"></div>
+          <div class="legend">
+            <span><i class="lg lg-win1"></i>AP-A 时段</span>
+            <span><i class="lg lg-win2"></i>AP-B 时段</span>
+            <span><i class="lg lg-scan"></i>扫描目标</span>
+            <span><i class="lg lg-assoc"></i>关联（可点）</span>
+            <span><i class="lg lg-send"></i>发单</span>
+            <span><i class="lg lg-fail"></i>失败</span>
+          </div>
+        </div>
+
+        <div class="card timeline-card">
+          <div class="card-title">
+            <span>逐秒时间线（0–60s）</span>
+            <span class="card-hint" id="timelineHint">点击任意橙色「关联」行，模拟该次关联失败并续排</span>
+          </div>
+          <div id="timelineList" class="timeline-list" aria-live="polite">
+            <div class="loading-row">正在计算最优初排…</div>
+          </div>
+        </div>
+
+        <div class="tables-grid">
+          <div class="card table-card">
+            <h3 class="table-title">逾期记录 <span class="count-badge badge-bad" id="overdueCountBadge">0</span></h3>
+            <div class="table-wrap data-wrap">
+              <table class="data-table" id="overdueTable">
+                <thead>
+                  <tr><th>编号</th><th>扫码时刻</th><th>送达期限</th><th>逾期判定</th><th>原因</th></tr>
+                </thead>
+                <tbody id="overdueBody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card table-card">
+            <h3 class="table-title">送达明细 <span class="count-badge badge-ok" id="deliveredCountBadge">0</span></h3>
+            <div class="table-wrap data-wrap">
+              <table class="data-table" id="deliveredTable">
+                <thead>
+                  <tr><th>编号</th><th>扫码时刻</th><th>期限</th><th>送达时刻</th><th>期限余量</th></tr>
+                </thead>
+                <tbody id="deliveredBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 模式二结果：换信道安排 -->
+      <section class="panel result-panel channel-only" id="channelResultPanel" aria-labelledby="channelResultTitle" hidden>
+        <div class="result-head">
+          <h2 id="channelResultTitle" class="panel-title"><span class="step-no step-channel">✓</span> 合规安排 · 监听时段 · 切换时刻 · 实际发射时段</h2>
+          <div class="result-head-actions">
+            <span id="channelBadge" class="mode-badge mode-initial">尚未计算</span>
+          </div>
+        </div>
+        <div id="channelResult" aria-live="polite">
+          <div class="loading-row">在左侧填写参数后点击「生成合规安排」；首次切换到本页会自动载入可行示例并计算。</div>
+        </div>
+      </section>
+    </div>
   </main>
 
   <footer class="footer">
-    <span>Flask 演练页 · 纯 Python 离散秒级调度引擎（simengine.py）· 接口 <code>POST /api/plan</code> / <code>POST /api/reschedule</code></span>
+    <span>Flask 演练页 · 纯 Python 离散秒级调度引擎（simengine.py 扫码 DP / channelengine.py 换信道穷举）· 接口 <code>POST /api/plan</code> <code>POST /api/reschedule</code> <code>POST /api/channel-plan</code></span>
   </footer>
 
   <script id="default-config" type="application/json">{{ default_config | tojson }}</script>
+  <script id="channel-default-config" type="application/json">{{ channel_default | tojson }}</script>
+  <script id="channel-conflict-config" type="application/json">{{ channel_conflict | tojson }}</script>
   <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/channel.js') }}"></script>
 </body>
 </html>
